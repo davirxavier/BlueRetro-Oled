@@ -531,3 +531,13 @@ void config_set_bt_dev_out_idx(uint8_t *bdaddr, uint8_t out_idx) {
         config_update(DEFAULT_CFG);
     }
 }
+
+uint8_t config_get_bt_dev_out_idx(uint8_t *bdaddr) {
+    for (uint32_t i = 0; i < BT_MAX_DEV; i++) {
+        if (memcmp(config.bt_dev_cfg[i].bdaddr, bdaddr, 6) == 0) {
+            return config.bt_dev_cfg[i].out_idx;
+        }
+    }
+
+    return 0xFF;
+}

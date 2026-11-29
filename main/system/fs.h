@@ -16,5 +16,6 @@
 
 int32_t fs_init(void);
 void fs_reset(void);
+void fs_format(void);
 
 #endif /* _FS_H_ */

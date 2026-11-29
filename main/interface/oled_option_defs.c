@@ -15,30 +15,45 @@ static const uint8_t right_stick_src_size = sizeof(right_stick_src) / sizeof(rig
 static uint8_t oled_get_stick_deadzone(uint8_t input_id, const uint8_t *src, size_t count)
 {
     if (input_id >= WIRED_MAX_DEV) return 0;
+
     struct in_cfg *input = &config.in_cfg[input_id];
     uint8_t map_size = input->map_size;
     if (map_size > ADAPTER_MAPPING_MAX) map_size = ADAPTER_MAPPING_MAX;
+
     for (size_t i = 0; i < count; i++)
     {
         for (uint8_t j = 0; j < map_size; j++)
         {
-            if (input->map_cfg[j].src_btn == src[i]) return input->map_cfg[j].perc_deadzone;
+            if (input->map_cfg[j].src_btn == src[i])
+            {
+                uint8_t val = input->map_cfg[j].perc_deadzone;
+                if (val == 135) return 0;
+                return val > 90 ? 90 : val;
+            }
         }
     }
+
     return 0;
 }
 
 static void oled_set_stick_deadzone(uint8_t input_id, const uint8_t *src, size_t count, uint8_t value)
 {
-    if (input_id >= WIRED_MAX_DEV || value > 100) return;
+    if (input_id >= WIRED_MAX_DEV || value > 90) return;
+
     struct in_cfg *input = &config.in_cfg[input_id];
     uint8_t map_size = input->map_size;
     if (map_size > ADAPTER_MAPPING_MAX) map_size = ADAPTER_MAPPING_MAX;
+
+    uint8_t stored_value = (value == 0) ? 135 : value;
+
     for (size_t i = 0; i < count; i++)
     {
         for (uint8_t j = 0; j < map_size; j++)
         {
-            if (input->map_cfg[j].src_btn == src[i]) input->map_cfg[j].perc_deadzone = value;
+            if (input->map_cfg[j].src_btn == src[i])
+            {
+                input->map_cfg[j].perc_deadzone = stored_value;
+            }
         }
     }
 }
@@ -81,7 +96,6 @@ static uint8_t get_ldeadzone()
 
 static void set_ldeadzone(uint8_t value)
 {
-    ESP_LOGI("sdad", "SAdasd");
     oled_set_stick_deadzone(oled_current_slot, left_stick_src, left_stick_src_size, value);
 }
 
@@ -132,9 +146,15 @@ static bool is_manual_slot_used(uint8_t* bdaddr, uint8_t out_idx)
 
 static uint8_t get_assigned_player()
 {
-    struct bt_dev* device = NULL;
-    int ret = bt_host_get_dev_from_out_idx(oled_current_slot, &device);
-    return ret < 0 ? 0 : ret;
+    struct bt_dev *device = NULL;
+    int32_t dev_id = bt_host_get_dev_from_out_idx(oled_current_slot, &device);
+    if (dev_id < 0 || device == NULL)
+    {
+        return 0;
+    }
+
+    uint8_t val = config_get_bt_dev_out_idx(device->remote_bdaddr);
+    return val > 4 ? 0 : val;
 }
 
 static void set_assigned_player(uint8_t val)
@@ -152,17 +172,19 @@ static void set_assigned_player(uint8_t val)
         return;
     }
 
-    uint8_t out_idx = (val == 9) ? 0 : val + 1;
-
-    if (out_idx > 0 && is_manual_slot_used(device->remote_bdaddr, out_idx))
+    if (val > 0 && is_manual_slot_used(device->remote_bdaddr, val))
     {
-        return;
+        val++;
+        if (val > 4)
+        {
+            val--;
+        }
     }
 
-    config_set_bt_dev_out_idx(device->remote_bdaddr, out_idx);
+    config_set_bt_dev_out_idx(device->remote_bdaddr, val);
 }
 
-static const char *assign_options[] = {"P1", "P2", "P3", "P4"};
+static const char *assign_options[] = {"Px", "P1", "P2", "P3", "P4"};
 static const size_t assign_options_len = sizeof(assign_options) / sizeof(assign_options[0]);
 
 oled_screen_option_t oled_screen_options[] = {
@@ -176,6 +198,19 @@ oled_screen_option_t oled_screen_options[] = {
         .def = 0,
         .option_list = NULL,
         .option_list_len = 0,
+    },
+    // Management
+    { // DISCONNECT ALL
+        .screen = OLED_SCREEN_MANAGEMENT,
+        .type = OLED_OPTION_NONE,
+        .name = oled_option_name_disconnect_all,
+        .on_confirm_event = OLED_OPTION_EVENT_DISCONNECT_ALL,
+    },
+    { // FACTORY RESET
+        .screen = OLED_SCREEN_MANAGEMENT,
+        .type = OLED_OPTION_NONE,
+        .name = oled_option_name_reset_all,
+        .on_confirm_event = OLED_OPTION_EVENT_FACTORY_RESET,
     },
 
     // Settings
@@ -197,18 +232,18 @@ oled_screen_option_t oled_screen_options[] = {
         .navigation_screen = OLED_SCREEN_STICK_SETTINGS,
         .name = oled_option_name_stick,
     },
-    { // BUTTON
-        .screen = OLED_SCREEN_SETTINGS,
-        .type = OLED_OPTION_TYPE_NAV,
-        .navigation_screen = OLED_SCREEN_BUTTON_SETTINGS,
-        .name = oled_option_name_button,
-    },
-    { // VIBRATION
-        .screen = OLED_SCREEN_SETTINGS,
-        .type = OLED_OPTION_TYPE_NAV,
-        .navigation_screen = OLED_SCREEN_VIBRATION_SETTINGS,
-        .name = oled_option_name_vibration,
-    },
+    // { // BUTTON
+    //     .screen = OLED_SCREEN_SETTINGS,
+    //     .type = OLED_OPTION_TYPE_NAV,
+    //     .navigation_screen = OLED_SCREEN_BUTTON_SETTINGS,
+    //     .name = oled_option_name_button,
+    // },
+    // { // VIBRATION
+    //     .screen = OLED_SCREEN_SETTINGS,
+    //     .type = OLED_OPTION_TYPE_NAV,
+    //     .navigation_screen = OLED_SCREEN_VIBRATION_SETTINGS,
+    //     .name = oled_option_name_vibration,
+    // },
 
     // DIAG
     { // BTN
@@ -305,6 +340,15 @@ const size_t oled_screen_options_count = sizeof(oled_screen_options) / sizeof(ol
 
 const oled_screen_conf_t oled_screen_confs[] = {
     [OLED_SCREEN_HOME] = {},
+    [OLED_SCREEN_PAIR] = {
+        .fast_update = true,
+        .no_player = true,
+        .draw_fn = oled_draw_pair_screen,
+    },
+    [OLED_SCREEN_MANAGEMENT] = {
+        .fast_update = true,
+        .no_player = true,
+    },
     [OLED_SCREEN_BUTTON_TEST] = {
         .fast_update = true,
         .draw_fn = oled_draw_button_test_screen,

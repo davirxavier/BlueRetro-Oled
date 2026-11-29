@@ -32,6 +32,8 @@ const char *oled_name_unk = "Unknown";
 const char *oled_screen_names[OLED_SCREEN_MAX] = {
 #if OLED_LANG == 0
     [OLED_SCREEN_HOME] = "Home",
+    [OLED_SCREEN_PAIR] = "Pairing",
+    [OLED_SCREEN_MANAGEMENT] = "General",
     [OLED_SCREEN_SETTINGS] = "Settings",
     [OLED_SCREEN_DIAGNOSTICS] = "Diagnostics",
     [OLED_SCREEN_PLAYER_SETTINGS] = "Player",
@@ -45,6 +47,8 @@ const char *oled_screen_names[OLED_SCREEN_MAX] = {
     [OLED_SCREEN_BATTERY_TEST] = "LBat Snd"
 #elif OLED_LANG == 1
     [OLED_SCREEN_HOME] = "Home",
+    [OLED_SCREEN_PAIR] = "Pareando",
+    [OLED_SCREEN_MANAGEMENT] = "Geral",
     [OLED_SCREEN_SETTINGS] = "Configs",
     [OLED_SCREEN_DIAGNOSTICS] = "Diagnosticos",
     [OLED_SCREEN_PLAYER_SETTINGS] = "Jogador",

@@ -49,6 +49,7 @@ typedef struct {
 } oled_player_t;
 
 typedef struct {
+    bool pairing;
     int pairingIndex;
     oled_player_t players[BT_MAX_DEV];
 } oled_status_t;
@@ -66,6 +67,7 @@ typedef enum
 
 typedef struct
 {
+    bool no_player;
     bool fast_update;
     void (*draw_fn)(ssd1306_handle_t display);
 } oled_screen_conf_t;
@@ -73,6 +75,9 @@ enum
 {
     OLED_SCREEN_HOME = 0,
     OLED_SCREEN_SETTINGS,
+    OLED_SCREEN_MANAGEMENT,
+    OLED_SCREEN_PAIR,
+
     OLED_SCREEN_DIAGNOSTICS,
     OLED_SCREEN_PLAYER_SETTINGS,
     OLED_SCREEN_BUTTON_SETTINGS,
@@ -106,8 +111,9 @@ enum
 enum
 {
     OLED_OPTION_EVENT_INVALID = 0,
-    OLED_OPTION_EVENT_RECONNECT,
     OLED_OPTION_EVENT_DISCONNECT,
+    OLED_OPTION_EVENT_DISCONNECT_ALL,
+    OLED_OPTION_EVENT_FACTORY_RESET,
     OLED_OPTION_EVENT_ASSIGN_LOCK,
     OLED_OPTION_EVENT_CONFIRM,
     OLED_OPTION_EVENT_MAX,

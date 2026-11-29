@@ -80,6 +80,61 @@ static const uint8_t oled_icon_battery_100_16[] = {
     0x00, 0x00
 };
 
+static const uint8_t oled_icon_bt_8[] = {
+    0x18,
+    0x14,
+    0x32,
+    0x1C,
+    0x1C,
+    0x32,
+    0x14,
+    0x18
+};
+
+static const uint8_t oled_icon_loading_0_8[] = {
+    0x3C,
+    0x42,
+    0x80,
+    0x81,
+    0x81,
+    0x81,
+    0x42,
+    0x3C
+};
+
+static const uint8_t oled_icon_loading_1_8[] = {
+    0x3C,
+    0x42,
+    0x81,
+    0x81,
+    0x81,
+    0x81,
+    0x42,
+    0x30
+};
+
+static const uint8_t oled_icon_loading_2_8[] = {
+    0x3C,
+    0x42,
+    0x81,
+    0x81,
+    0x81,
+    0x01,
+    0x02,
+    0x3C
+};
+
+static const uint8_t oled_icon_loading_3_8[] = {
+    0x0C,
+    0x02,
+    0x81,
+    0x81,
+    0x81,
+    0x81,
+    0x42,
+    0x3C
+};
+
 static esp_err_t oled_draw_icon_int(ssd1306_handle_t display, int x, int y, int width, int height, const uint8_t *bitmap, bool color, uint8_t scale)
 {
     if (display == NULL || bitmap == NULL || width <= 0 || height <= 0 || scale == 0)

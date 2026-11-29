@@ -115,5 +115,6 @@ void config_update(uint32_t dst);
 uint32_t config_get_src(void);
 void config_debug_log(void);
 void config_set_bt_dev_out_idx(uint8_t *bdaddr, uint8_t out_idx);
+uint8_t config_get_bt_dev_out_idx(uint8_t *bdaddr);
 
 #endif /* _CONFIG_H_ */

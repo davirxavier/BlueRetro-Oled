@@ -1,4 +1,6 @@
 #pragma once
+#include <esp_timer.h>
+
 #include "ssd1306.h"
 #include "oled_util.h"
 
@@ -6,6 +8,7 @@
 #include <stdbool.h>
 
 #include "buzzer.h"
+#include "oled_icons.h"
 #include "adapter/adapter.h"
 
 
@@ -222,4 +225,34 @@ void oled_draw_lbat_test_screen(ssd1306_handle_t display)
 
     oled_test_draw_btn(display, 44, 23, "^", up_pressed);
     ssd1306_draw_text(display, 15, 49, "PRESS TO PLAY", true);
+}
+
+/* --------------------------------------------
+ * LOW BATTERY SOUND TEST SCREEN
+ * -------------------------------------------- */
+
+void oled_draw_pair_screen(ssd1306_handle_t display)
+{
+    if (display == NULL) return;
+
+    static int64_t timer = 0;
+    static const uint8_t *icons[] = {
+        oled_icon_loading_0_8,
+        oled_icon_loading_1_8,
+        oled_icon_loading_2_8,
+        oled_icon_loading_3_8,
+    };
+    static uint8_t index = 0;
+
+    int64_t now = esp_timer_get_time();
+    if (now - timer >= 200000)
+    {
+        index = (index + 1) % 4;
+        timer = now;
+    }
+
+    const uint8_t *icon = icons[index];
+    oled_draw_icon(display, 40, 20, oled_icon_bt_8, true, 2);
+    oled_draw_icon(display, 40 + (OLED_ICON_WIDTH*2) + 5, 20, icon, true, 2);
+    ssd1306_draw_text(display, 40, 49, OLED_PAIRING, true);
 }

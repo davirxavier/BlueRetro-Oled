@@ -59,3 +59,20 @@ void fs_reset(void) {
         closedir(d);
     }
 }
+
+void fs_format(void) {
+    printf("# Formatting SPIFFS filesystem...\n");
+
+    // Unmount SPIFFS before formatting.
+    esp_vfs_spiffs_unregister(NULL);
+
+    // Format the complete SPIFFS partition.
+    esp_err_t ret = esp_spiffs_format(NULL);
+
+    if (ret != ESP_OK) {
+        printf("# SPIFFS format failed: %s\n", esp_err_to_name(ret));
+    }
+    else {
+        printf("# SPIFFS successfully formatted\n");
+    }
+}

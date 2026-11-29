@@ -24,6 +24,8 @@
 #include "bare_metal_app_cpu.h"
 #include "manager.h"
 
+#include <nvs_flash.h>
+
 #include "interface/buzzer.h"
 #include "interface/led_strip_control.h"
 
@@ -73,6 +75,8 @@ static void sys_mgr_reset(void);
 static void sys_mgr_power_on(void);
 static void sys_mgr_power_off(void);
 static void sys_mgr_inquiry_toggle(void);
+static void sys_mgr_inquiry_start(void);
+static void sys_mgr_inquiry_stop(void);
 static void sys_mgr_factory_reset(void);
 static void sys_mgr_deep_sleep(void);
 static void sys_mgr_esp_restart(void);
@@ -83,6 +87,8 @@ static const sys_mgr_cmd_t sys_mgr_cmds[] = {
     sys_mgr_power_on,
     sys_mgr_power_off,
     sys_mgr_inquiry_toggle,
+    sys_mgr_inquiry_start,
+    sys_mgr_inquiry_stop,
     sys_mgr_factory_reset,
     sys_mgr_deep_sleep,
     sys_mgr_esp_restart,
@@ -380,7 +386,7 @@ static void controller_connection_buzzer_hdl(void)
 
     if (connected_count < last_connected_count)
     {
-        buzzer_play(BUZZER_SONG_DISCONNECTED);
+        buzzer_play(BUZZER_SONG_ERROR);
     }
     else if (connected_count > last_connected_count)
     {
@@ -428,16 +434,16 @@ static void sys_mgr_task(void *arg) {
 
         if (status != last_status) {
             ws2812_status_set(status);
-            switch (status) {
-                case WS2812_STATUS_READY:
-                    if (!just_disconnected) buzzer_play(BUZZER_SONG_READY);
-                    break;
-                case WS2812_STATUS_PAIRING:
-                    buzzer_play(BUZZER_SONG_PAIRING);
-                    break;
-                default:
-                    break;
-            }
+            // switch (status) {
+            //     case WS2812_STATUS_READY:
+            //         if (!just_disconnected) buzzer_play(BUZZER_SONG_READY);
+            //         break;
+            //     case WS2812_STATUS_PAIRING:
+            //         buzzer_play(BUZZER_SONG_PAIRING);
+            //         break;
+            //     default:
+            //         break;
+            // }
             last_status = status;
         }
 
@@ -452,6 +458,7 @@ static void sys_mgr_reset(void) {
     set_reset(1);
 }
 
+
 static void sys_mgr_inquiry_toggle(void) {
     if (bt_hci_get_inquiry()) {
         bt_hci_stop_inquiry();
@@ -459,6 +466,24 @@ static void sys_mgr_inquiry_toggle(void) {
     else {
         bt_hci_start_inquiry();
     }
+}
+
+static void sys_mgr_inquiry_start(void) {
+    if (bt_hci_get_inquiry())
+    {
+        return;
+    }
+
+    bt_hci_start_inquiry();
+}
+
+static void sys_mgr_inquiry_stop(void) {
+    if (!bt_hci_get_inquiry())
+    {
+        return;
+    }
+
+    bt_hci_stop_inquiry();
 }
 
 static void sys_mgr_power_on(void) {
@@ -501,16 +526,33 @@ static int32_t sys_mgr_get_boot_btn(void) {
 }
 
 static void sys_mgr_factory_reset(void) {
-    const esp_partition_t* partition = esp_partition_find_first(
-            ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_OTA, "otadata");
-    if (factory_reset && partition) {
-        esp_partition_erase_range(partition, 0, partition->size);
+    printf("# BlueRetro factory reset\n");
+
+    // Disconnect Bluetooth devices.
+    bt_host_disconnect_all();
+    vTaskDelay(pdMS_TO_TICKS(1000));
+
+    // Format SPIFFS.
+    fs_format();
+
+    // Erase all NVS data.
+    esp_err_t ret = nvs_flash_erase();
+    printf("# NVS erase: %s\n", esp_err_to_name(ret));
+
+    // Erase OTA boot metadata.
+    const esp_partition_t *partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA,
+        ESP_PARTITION_SUBTYPE_DATA_OTA,
+        "otadata"
+    );
+
+    if (partition) {
+        ret = esp_partition_erase_range(partition, 0, partition->size);
+        printf("# OTA erase: %s\n", esp_err_to_name(ret));
     }
 
-    fs_reset();
-    printf("BlueRetro factory reset\n");
-    bt_host_disconnect_all();
-    vTaskDelay(1000 / portTICK_PERIOD_MS);
+    printf("# Factory reset complete. Restarting...\n");
+    vTaskDelay(pdMS_TO_TICKS(1000));
     esp_restart();
 }
 

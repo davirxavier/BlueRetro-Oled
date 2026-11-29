@@ -1,6 +1,7 @@
 #include "oled_display.h"
 
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -10,6 +11,8 @@
 #include "ssd1306.h"
 #include "bluetooth/host.h"
 #include "managed_components/chill-sam__ssd1306/private_include/ssd1306_private.h"
+#include "oled_icons.h"
+#include "oled_screens.h"
 
 #define OLED_CURR_OPTIONS_LEN 3
 #define OLED_NAV_STACK_SIZE 4
@@ -17,7 +20,7 @@
 static QueueHandle_t event_queue = NULL;
 static ssd1306_handle_t display;
 static oled_status_t status;
-static uint8_t oled_selected_index = 0;
+static uint8_t oled_selected_index = 1;
 static bool is_choosing = false;
 static uint8_t started_choosing_value = 0;
 uint8_t oled_current_slot = 0;
@@ -34,7 +37,11 @@ typedef struct {
 static oled_dialog_t dialog = {0};
 
 static uint8_t current_screen = OLED_SCREEN_HOME;
-static uint8_t navigation_stack[OLED_NAV_STACK_SIZE];
+typedef struct {
+    uint8_t screen;
+    uint8_t selected_index;
+} oled_navigation_entry_t;
+static oled_navigation_entry_t navigation_stack[OLED_NAV_STACK_SIZE];
 static uint8_t navigation_depth = 0;
 
 static void oled_navigate_to(uint8_t screen)
@@ -42,7 +49,11 @@ static void oled_navigate_to(uint8_t screen)
     if (screen >= OLED_SCREEN_MAX) return;
     if (navigation_depth >= OLED_NAV_STACK_SIZE) return;
 
-    navigation_stack[navigation_depth++] = current_screen;
+    navigation_stack[navigation_depth++] = (oled_navigation_entry_t) {
+        .screen = current_screen,
+        .selected_index = oled_selected_index
+    };
+
     current_screen = screen;
     oled_selected_index = 0;
 }
@@ -51,99 +62,15 @@ static void oled_navigate_back(void)
 {
     if (navigation_depth == 0) return;
 
-    current_screen = navigation_stack[--navigation_depth];
-    oled_selected_index = 0;
+    oled_navigation_entry_t previous = navigation_stack[--navigation_depth];
+
+    current_screen = previous.screen;
+    oled_selected_index = previous.selected_index;
 
     if (current_screen == OLED_SCREEN_HOME)
     {
-        oled_current_slot = 0;
+        oled_current_slot = oled_selected_index > 0 ? oled_selected_index - 1 : 0;
     }
-}
-
-static esp_err_t oled_draw_round_rect(ssd1306_handle_t display, int x, int y, int w, int h, int r, bool fill)
-{
-    if (w <= 0 || h <= 0 || r < 0) return ESP_ERR_INVALID_ARG;
-    if (r > w / 2) r = w / 2;
-    if (r > h / 2) r = h / 2;
-
-    if (r == 0) return ssd1306_draw_rect(display, x, y, w, h, fill);
-
-    esp_err_t err;
-
-    if (fill)
-    {
-        // Central rectangle
-        if ((err = ssd1306_draw_rect(display, x + r, y, w - 2 * r, h, true)) != ESP_OK) return err;
-        if ((err = ssd1306_draw_rect(display, x, y + r, w, h - 2 * r, true)) != ESP_OK) return err;
-
-        // Rounded corners using midpoint-circle algorithm
-        int dx = r;
-        int dy = 0;
-        int d = 1 - r;
-
-        while (dx >= dy)
-        {
-            // Top scanlines
-            if ((err = ssd1306_draw_line(display, x + r - dx, y + r - dy, x + w - r - 1 + dx, y + r - dy, true)) != ESP_OK) return err;
-            if (dy != 0 && (err = ssd1306_draw_line(display, x + r - dy, y + r - dx, x + w - r - 1 + dy, y + r - dx, true)) != ESP_OK) return err;
-
-            // Bottom scanlines
-            if ((err = ssd1306_draw_line(display, x + r - dx, y + h - r - 1 + dy, x + w - r - 1 + dx, y + h - r - 1 + dy, true)) != ESP_OK) return err;
-            if (dy != 0 && (err = ssd1306_draw_line(display, x + r - dy, y + h - r - 1 + dx, x + w - r - 1 + dy, y + h - r - 1 + dx, true)) != ESP_OK) return err;
-
-            if (d < 0)
-                d += 2 * dy + 3;
-            else
-            {
-                d += 2 * (dy - dx) + 5;
-                dx--;
-            }
-            dy++;
-        }
-
-        return ESP_OK;
-    }
-
-    // Straight edges
-    if ((err = ssd1306_draw_line(display, x + r, y, x + w - r - 1, y, true)) != ESP_OK) return err;
-    if ((err = ssd1306_draw_line(display, x + r, y + h - 1, x + w - r - 1, y + h - 1, true)) != ESP_OK) return err;
-    if ((err = ssd1306_draw_line(display, x, y + r, x, y + h - r - 1, true)) != ESP_OK) return err;
-    if ((err = ssd1306_draw_line(display, x + w - 1, y + r, x + w - 1, y + h - r - 1, true)) != ESP_OK) return err;
-
-    // Rounded corners using individual pixels
-    int dx = r;
-    int dy = 0;
-    int d = 1 - r;
-
-    while (dx >= dy)
-    {
-        // Top-left
-        if ((err = ssd1306_draw_pixel(display, x + r - dx, y + r - dy, true)) != ESP_OK) return err;
-        if ((err = ssd1306_draw_pixel(display, x + r - dy, y + r - dx, true)) != ESP_OK) return err;
-
-        // Top-right
-        if ((err = ssd1306_draw_pixel(display, x + w - r - 1 + dx, y + r - dy, true)) != ESP_OK) return err;
-        if ((err = ssd1306_draw_pixel(display, x + w - r - 1 + dy, y + r - dx, true)) != ESP_OK) return err;
-
-        // Bottom-left
-        if ((err = ssd1306_draw_pixel(display, x + r - dx, y + h - r - 1 + dy, true)) != ESP_OK) return err;
-        if ((err = ssd1306_draw_pixel(display, x + r - dy, y + h - r - 1 + dx, true)) != ESP_OK) return err;
-
-        // Bottom-right
-        if ((err = ssd1306_draw_pixel(display, x + w - r - 1 + dx, y + h - r - 1 + dy, true)) != ESP_OK) return err;
-        if ((err = ssd1306_draw_pixel(display, x + w - r - 1 + dy, y + h - r - 1 + dx, true)) != ESP_OK) return err;
-
-        if (d < 0)
-            d += 2 * dy + 3;
-        else
-        {
-            d += 2 * (dy - dx) + 5;
-            dx--;
-        }
-        dy++;
-    }
-
-    return ESP_OK;
 }
 
 static void oled_dialog_show(const char *title, const char *message, bool confirmation, void (*callback)(bool))
@@ -197,10 +124,15 @@ static void oled_dialog_draw(void)
     }
 }
 
+static bool is_player_selected(uint8_t index)
+{
+    return index == oled_selected_index-1;
+}
+
 static bool oled_current_player_active(void)
 {
     struct bt_dev* device = NULL;
-    uint8_t index = current_screen == OLED_SCREEN_HOME ? oled_selected_index : oled_current_slot;
+    uint8_t index = current_screen == OLED_SCREEN_HOME ? oled_selected_index-1 : oled_current_slot;
     return bt_host_get_active_dev_from_out_idx(index, &device) >= 0;
 }
 
@@ -218,43 +150,88 @@ static int oled_get_next_player(void)
     return -1;
 }
 
-static void oled_get_status(oled_status_t* status)
+static void oled_get_status(oled_status_t *status)
 {
+    struct {
+        int32_t dev_id;
+        struct bt_ids *ids;
+    } connected[BT_MAX_DEV];
+
+    uint32_t connected_count = 0;
+
     memset(status, 0, sizeof(*status));
-    status->pairing = bt_host_is_inquiry_active();
     status->pairingIndex = oled_get_next_player();
 
-    for (int i = 0; i < OLED_MAX_PLAYERS; i++)
+    // Collect all initialized Bluetooth devices.
+    for (uint32_t i = 0; i < BT_MAX_DEV; i++)
     {
-        oled_player_t* p = &status->players[i];
+        struct bt_ids *ids = bt_adapter.data[i].base.pids;
+        if (ids == NULL)
+        {
+            continue;
+        }
+
+        if (ids->type == BT_NONE)
+        {
+            continue;
+        }
+
+        if (ids->type >= BT_TYPE_MAX)
+        {
+            continue;
+        }
+
+        if (!bt_host_is_dev_initialized(i))
+        {
+            continue;
+        }
+
+        connected[connected_count].dev_id = (int32_t)i;
+        connected[connected_count].ids = ids;
+        connected_count++;
+    }
+
+    // Sort by actual BlueRetro output/player index.
+    for (uint32_t i = 0; i < connected_count; i++)
+    {
+        for (uint32_t j = i + 1; j < connected_count; j++)
+        {
+            if (connected[j].ids->out_idx < connected[i].ids->out_idx)
+            {
+                typeof(connected[0]) temp = connected[i];
+                connected[i] = connected[j];
+                connected[j] = temp;
+            }
+        }
+    }
+
+    // Display the first N connected devices in sorted player order.
+    for (uint32_t i = 0; i < OLED_MAX_PLAYERS; i++)
+    {
+        oled_player_t *p = &status->players[i];
+
         p->connected = false;
         p->name = oled_name_unk;
 
-        struct bt_dev* device = NULL;
-        int32_t dev_id = bt_host_get_dev_from_out_idx(i, &device);
-
-        if (dev_id < 0 || dev_id >= BT_MAX_DEV || device == NULL)
+        if (i >= connected_count)
         {
             continue;
         }
 
-        struct bt_ids* ids = bt_adapter.data[dev_id].base.pids;
-        if (ids == NULL || ids->type == BT_NONE)
-        {
-            continue;
-        }
+        int32_t dev_id = connected[i].dev_id;
+        struct bt_ids *ids = connected[i].ids;
 
         p->bt_data_base = &bt_adapter.data[dev_id].base;
         p->connected = true;
         p->player = (uint8_t)ids->out_idx;
 
-        if (ids->subtype == BT_SUBTYPE_DEFAULT || (ids->type > BT_NONE && ids->type < BT_TYPE_MAX))
-        {
-            p->name = oled_type_names[ids->type];
-        }
-        else if (ids->subtype > BT_SUBTYPE_DEFAULT && ids->subtype < BT_SUBTYPE_MAX)
+        if (ids->subtype > BT_SUBTYPE_DEFAULT && ids->subtype < BT_SUBTYPE_MAX)
         {
             p->name = oled_subtype_names[ids->subtype];
+        }
+        else
+        {
+            p->name = oled_type_names[ids->type];
         }
     }
 }
@@ -272,20 +249,15 @@ static const oled_player_t *get_i_player(uint8_t index)
     return NULL;
 }
 
+static uint8_t oled_get_text_x_right_len(ssd1306_handle_t display, size_t len)
+{
+    return display->width - len * (display->font->width + 1) - 4;
+}
+
+
 static uint8_t oled_get_text_x_right(ssd1306_handle_t display, const char *text)
 {
-    if (text == NULL)
-    {
-        return 0;
-    }
-
-    size_t size = strlen(text);
-    if (size == 0)
-    {
-        return 0;
-    }
-
-    return display->width - size * (display->font->width + 1) - 4;
+    return oled_get_text_x_right_len(display, text == NULL ? 0 : strlen(text));
 }
 
 static void oled_draw_p_home(uint8_t index, int lineStartY, bool compact)
@@ -293,9 +265,7 @@ static void oled_draw_p_home(uint8_t index, int lineStartY, bool compact)
     const oled_player_t *p = get_i_player(index);
     char buf[32];
     int startLineX = 4;
-    bool selected = (index == oled_selected_index);
-
-    if (selected)
+    if (is_player_selected(index))
         oled_draw_round_rect(display, 1, lineStartY - 4, display->width - 2,
                              compact ? (display->font->height * 2 + 10) : display->font->height + 8,
                              3, false);
@@ -312,14 +282,16 @@ static void oled_draw_p_home(uint8_t index, int lineStartY, bool compact)
     snprintf(buf, sizeof(buf), "%s", p != NULL && p->name != NULL && p->connected ? p->name : "--");
 
     if (compact)
+    {
         ssd1306_draw_text(display, startLineX, lineStartY + display->font->height + 3, buf, true);
+    }
     else
+    {
         ssd1306_draw_text(display, startLineX + labelWidth + 4, lineStartY, buf, true);
+    }
 
     // Battery or connection status
-    if (status.pairing && status.pairingIndex >= 0 && index == status.pairingIndex)
-        strcpy(buf, OLED_PAIRING);
-    else if (p != NULL && p->connected && p->bt_data_base != NULL && p->bt_data_base->battery_valid)
+    if (p != NULL && p->connected && p->bt_data_base != NULL && p->bt_data_base->battery_valid)
         snprintf(buf, sizeof(buf), "%u%%", (unsigned int)p->bt_data_base->battery_percent);
     else if (index == status.pairingIndex)
         strcpy(buf, OLED_NEXT);
@@ -329,11 +301,72 @@ static void oled_draw_p_home(uint8_t index, int lineStartY, bool compact)
         strcpy(buf, "--");
 
     if (compact)
-        ssd1306_draw_text(display, oled_get_text_x_right(display, buf),
-                          lineStartY + display->font->height + 3, buf, true);
+        ssd1306_draw_text(display, oled_get_text_x_right(display, buf), lineStartY + display->font->height + 3, buf, true);
     else
-        ssd1306_draw_text(display, oled_get_text_x_right(display, buf),
-                          lineStartY, buf, true);
+        ssd1306_draw_text(display, oled_get_text_x_right(display, buf), lineStartY, buf, true);
+
+    if (compact && p != NULL && p->bt_data_base != NULL && p->bt_data_base->battery_valid && index < OLED_MAX_PLAYERS)
+    {
+        static int64_t timers[OLED_MAX_PLAYERS] = {};
+        static uint8_t indexes[OLED_MAX_PLAYERS] = {};
+        static bool battery_visible[OLED_MAX_PLAYERS] = {true};
+
+        static const uint8_t *icons[] = {
+            oled_icon_battery_0_16,
+            oled_icon_battery_25_16,
+            oled_icon_battery_50_16,
+            oled_icon_battery_75_16,
+            oled_icon_battery_100_16
+        };
+
+        uint8_t battery = p->bt_data_base->battery_percent;
+        bool charging = p->bt_data_base->battery_charging;
+        bool full = p->bt_data_base->battery_full;
+
+        int64_t now = esp_timer_get_time();
+        const uint8_t *icon = NULL;
+
+        if (charging && !full)
+        {
+            if (now - timers[index] >= 400000)
+            {
+                indexes[index] = (indexes[index] + 1) % 5;
+                timers[index] = now;
+            }
+
+            icon = icons[indexes[index]];
+            battery_visible[index] = true;
+        }
+        else if (battery <= 25 && !full)
+        {
+            if (now - timers[index] >= 400000)
+            {
+                battery_visible[index] = !battery_visible[index];
+                timers[index] = now;
+            }
+
+            icon = battery_visible[index] ? (battery > 10 ? oled_icon_battery_25_16 : oled_icon_battery_0_16) : NULL;
+        }
+        else
+        {
+            indexes[index] = 0;
+            battery_visible[index] = true;
+
+            if (full || battery > 75)
+                icon = oled_icon_battery_100_16;
+            else if (battery > 50)
+                icon = oled_icon_battery_75_16;
+            else if (battery > 25)
+                icon = oled_icon_battery_50_16;
+            else
+                icon = oled_icon_battery_25_16;
+        }
+
+        if (icon != NULL)
+        {
+            oled_draw_icon_wide(display, display->width - 20, lineStartY - 1, icon, true, 1);
+        }
+    }
 }
 
 static void oled_draw_players_home(int lineStartY)
@@ -507,6 +540,17 @@ static void oled_draw_scroll_screen(uint8_t lineStartY)
     oled_draw_round_rect(display, scrollbarX - 1, thumbY, 3, thumbHeight, 1, true);
 }
 
+static void oled_draw_header(int horizontalPadding, int headerStartY)
+{
+    ssd1306_draw_text(display, horizontalPadding, headerStartY, oled_screen_names[current_screen], true);
+    int lineY = headerStartY + display->font->height + 2;
+    ssd1306_draw_line(display, 0, lineY, display->width-1, lineY, true);
+
+    char name[32];
+    snprintf(name, sizeof(name), "%s%d", OLED_PLAYER_PREFIX, oled_current_slot+1);
+    ssd1306_draw_text(display, oled_get_text_x_right(display, name), headerStartY, name, true);
+}
+
 static void oled_draw_content()
 {
     ssd1306_clear(display);
@@ -526,21 +570,25 @@ static void oled_draw_content()
     if (current_screen == OLED_SCREEN_HOME)
     {
         ssd1306_draw_text(display, horizontalPadding, headerStartY, "BLUE_RETR0", true);
-        const char *bt_status = status.pairing ? OLED_PAIRING : OLED_READY;
-        ssd1306_draw_text(display, oled_get_text_x_right(display, bt_status), headerStartY, bt_status, true);
 
-        oled_draw_players_home(pStartY);
+        int iconX = display->width-OLED_ICON_WIDTH-2;
+        oled_draw_icon(display, iconX, headerStartY, oled_icon_settings_8, true, 1);
+
+        if (oled_selected_index == 0)
+        {
+            oled_draw_round_rect(display, iconX-2, headerStartY-2, OLED_ICON_WIDTH+4, OLED_ICON_HEIGHT+4, 3, false);
+        }
+
+        oled_draw_players_home(pStartY+2);
+    }
+    else if (current_screen == OLED_SCREEN_BUTTON_TEST)
+    {
+        oled_draw_header(horizontalPadding, headerStartY);
+        oled_draw_button_test_screen(display);
     }
     else if (current_screen >= OLED_SCREEN_SETTINGS)
     {
-        ssd1306_draw_text(display, horizontalPadding, headerStartY, oled_screen_names[current_screen], true);
-        int lineY = headerStartY + display->font->height + 2;
-        ssd1306_draw_line(display, 0, lineY, display->width-1, lineY, true);
-
-        char name[32];
-        snprintf(name, sizeof(name), "%s%d", OLED_PLAYER_PREFIX, oled_current_slot+1);
-        ssd1306_draw_text(display, oled_get_text_x_right(display, name), headerStartY, name, true);
-
+        oled_draw_header(horizontalPadding, headerStartY);
         oled_draw_scroll_screen(pStartY);
     }
 
@@ -575,7 +623,9 @@ static void oled_task(void *arg)
     oled_cmd_t cmd;
     while (1)
     {
-        if (xQueueReceive(event_queue, &cmd, pdMS_TO_TICKS(1000)) == pdTRUE)
+        const oled_screen_conf_t *conf = &oled_screen_confs[current_screen];
+
+        if (xQueueReceive(event_queue, &cmd, pdMS_TO_TICKS(conf->fast_update ? 25 : 1000)) == pdTRUE)
         {
             oled_cmd_process(cmd);
         }
@@ -820,8 +870,7 @@ static void oled_cmd_process(oled_cmd_t cmd)
                 break;
             }
 
-            size_t options_count = isHome ? OLED_MAX_PLAYERS : get_options_count();
-
+            size_t options_count = isHome ? OLED_MAX_PLAYERS+1 : get_options_count();
             if (options_count > 0 && oled_selected_index < options_count - 1)
             {
                 oled_selected_index++;
@@ -848,7 +897,7 @@ static void oled_cmd_process(oled_cmd_t cmd)
                 if (current_screen == OLED_SCREEN_HOME)
                 {
                     bool has_player = oled_current_player_active();
-                    oled_current_slot = has_player ? oled_selected_index : oled_current_slot;
+                    oled_current_slot = has_player ? oled_selected_index-1 : oled_current_slot;
                     new_screen = has_player ? OLED_SCREEN_SETTINGS : -1;
                 }
                 else

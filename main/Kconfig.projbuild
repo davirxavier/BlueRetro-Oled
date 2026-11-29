@@ -21,6 +21,7 @@ menu "BlueRetro"
         help
             Select this to enable HW2 features like port detection.
 
+    choice
         prompt "Select universal or specific system"
         default BLUERETRO_SYSTEM_UNIVERSAL
         help

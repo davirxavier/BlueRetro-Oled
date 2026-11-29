@@ -32,6 +32,7 @@
 #include "interface/int_button.h"
 #include "interface/led_strip_control.h"
 #include "interface/oled_display.h"
+#include "esp_attr.h"
 
 static uint32_t chip_package = EFUSE_RD_CHIP_VER_PKG_ESP32D0WDQ6;
 
@@ -43,7 +44,7 @@ static void wired_init_task(void) {
             && config.global_cfg.system_cfg != WIRED_AUTO) {
             break;
         }
-        delay_us(1000);
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
     detect_deinit();
 
@@ -56,7 +57,7 @@ static void wired_init_task(void) {
 #endif
 
     while (config.magic != CONFIG_MAGIC) {
-        delay_us(1000);
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 
     if (config.global_cfg.system_cfg < WIRED_MAX && config.global_cfg.system_cfg != WIRED_AUTO) {
@@ -82,69 +83,72 @@ static void wired_init_task(void) {
 }
 
 static void wl_init_task(void *arg) {
+    ets_printf("\n[DEBUG] wl_init_task START\n");
+
     uint32_t err = 0;
 
     const esp_partition_t *running = esp_ota_get_running_partition();
-    esp_ota_img_states_t ota_state;
-    esp_ota_get_state_partition(running, &ota_state);
-
-    chip_package = esp_efuse_get_pkg_ver();
-
-#ifdef CONFIG_BLUERETRO_COVERAGE
-    cov_init();
-#endif
+    ets_printf("[DEBUG] OTA partition: %p\n", running);
 
     core0_stall_init();
+    ets_printf("[DEBUG] core0_stall_init OK\n");
 
 #ifndef CONFIG_BLUERETRO_QEMU
     if (fs_init()) {
         err = 1;
-        printf("FS init fail!\n");
+        ets_printf("[ERROR] FS init fail!\n");
+    } else {
+        ets_printf("[DEBUG] fs_init OK\n");
     }
 #endif
 
-    /* Initialize NVS for PHY cal and default config */
     int32_t ret = nvs_flash_init();
+    ets_printf("[DEBUG] nvs_flash_init: %ld\n", (long)ret);
+
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES) {
         ESP_ERROR_CHECK(nvs_flash_erase());
         ret = nvs_flash_init();
     }
+
     ESP_ERROR_CHECK(ret);
+    ets_printf("[DEBUG] NVS OK\n");
 
     config_init(DEFAULT_CFG);
+    ets_printf("[DEBUG] config_init OK\n");
+
+    ets_printf("[DEBUG] Starting wired initialization on CPU0...\n");
+    wired_init_task();
+    ets_printf("[DEBUG] wired_init_task OK\n");
+
     mc_init_mem();
+    ets_printf("[DEBUG] mc_init_mem OK\n");
 
 #ifndef CONFIG_BLUERETRO_BT_DISABLE
+    ets_printf("[DEBUG] Starting Bluetooth...\n");
+
     if (bt_host_init()) {
         err = 1;
-        printf("Bluetooth init fail!\n");
+        ets_printf("[ERROR] Bluetooth init fail!\n");
+    } else {
+        ets_printf("[DEBUG] Bluetooth OK\n");
     }
 #endif
 
     if (wired_adapter.system_id < WIRED_MAX) {
         wired_rtos_init();
+        ets_printf("[DEBUG] wired_rtos_init OK\n");
     }
 
 #ifndef CONFIG_BLUERETRO_QEMU
     mc_init();
+    ets_printf("[DEBUG] mc_init OK\n");
 
     sys_mgr_init(chip_package);
+    ets_printf("[DEBUG] sys_mgr_init OK\n");
 #endif
 
-#ifdef CONFIG_BLUERETRO_WS_CMDS
-    ws_srv_init();
-#endif
+    ets_printf("[DEBUG] wl_init_task COMPLETE\n");
 
-    if (ota_state == ESP_OTA_IMG_PENDING_VERIFY) {
-        if (err) {
-            printf("Boot error on pending img, rollback to the previous version.");
-            esp_ota_mark_app_invalid_rollback_and_reboot();
-        }
-        else {
-            printf("Pending img valid!");
-            esp_ota_mark_app_valid_cancel_rollback();
-        }
-    }
     vTaskDelete(NULL);
 }
 
@@ -153,14 +157,13 @@ void app_main()
     adapter_init();
 
 #ifndef BLUERETRO_WOKWI
-    start_app_cpu(wired_init_task);
     xTaskCreatePinnedToCore(wl_init_task, "wl_init_task", 2560, NULL, 10, NULL, 0);
 #endif
 
     ESP_ERROR_CHECK(oled_init_tasks());
 
-    ESP_ERROR_CHECK(ws2812_status_init());
-    ws2812_status_set(WS2812_STATUS_BOOTING);
+    // ESP_ERROR_CHECK(ws2812_status_init());
+    // ws2812_status_set(WS2812_STATUS_BOOTING);
 
     ESP_ERROR_CHECK(buzzer_init());
     buzzer_play(BUZZER_SONG_BOOT);

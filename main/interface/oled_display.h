@@ -48,7 +48,6 @@ typedef struct {
 } oled_player_t;
 
 typedef struct {
-    bool pairing;
     int pairingIndex;
     oled_player_t players[BT_MAX_DEV];
 } oled_status_t;
@@ -64,6 +63,10 @@ typedef enum
     OLED_CMD_MAX,
 } oled_cmd_t;
 
+typedef struct
+{
+    bool fast_update;
+} oled_screen_conf_t;
 enum
 {
     OLED_SCREEN_HOME = 0,
@@ -87,6 +90,7 @@ enum
 
     OLED_SCREEN_MAX,
 };
+extern const oled_screen_conf_t oled_screen_confs[];
 
 enum
 {

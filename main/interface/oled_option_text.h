@@ -6,6 +6,7 @@
 #define BLUE_RETRO_DUAL_PIO_OLED_OPTION_TEXT_H
 
 #if OLED_LANG == 0
+static const char oled_header_options[] = "Geral";
 static const char oled_option_name_diagnostics[] = "Diagnostics";
 static const char oled_option_name_player[] = "Player";
 static const char oled_option_name_button[] = "Button";
@@ -26,6 +27,8 @@ static const char oled_option_name_rdeadzone[] = "RDeadzone";
 static const char oled_option_name_lmax[] = "L Max";
 static const char oled_option_name_rmax[] = "R Max";
 #elif OLED_LANG == 1
+static const char oled_header_options[] = "Geral";
+
 static const char oled_option_name_diagnostics[] = "Dignosticos";
 static const char oled_option_name_player[] = "Jogador";
 static const char oled_option_name_button[] = "Botoes";

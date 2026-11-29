@@ -307,3 +307,8 @@ oled_screen_option_t oled_screen_options[] = {
 };
 
 const size_t oled_screen_options_count = sizeof(oled_screen_options) / sizeof(oled_screen_options[0]);
+
+const oled_screen_conf_t oled_screen_confs[] = {
+    [OLED_SCREEN_HOME] = {},
+    [OLED_SCREEN_BUTTON_TEST] = {.fast_update = true}
+};

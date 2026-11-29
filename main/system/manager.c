@@ -91,6 +91,13 @@ static const sys_mgr_cmd_t sys_mgr_cmds[] = {
 
 static inline uint32_t sense_port_is_empty(uint32_t index) {
 #ifdef CONFIG_BLUERETRO_HW2
+#if HARDCODED_SYS == PS2
+    if (index >= 2)
+    {
+        return 0;
+    }
+#endif
+
     if (hw_config.ports_sense_input_polarity) {
         return !gpio_get_level(sense_list[index]);
     }
@@ -324,7 +331,7 @@ static void boot_btn_hdl(void) {
                     bt_hci_start_inquiry();
                     break;
                 default:
-                    sys_mgr_factory_reset();
+                    // sys_mgr_factory_reset();
                     break;
             }
         }
@@ -346,10 +353,44 @@ static void boot_btn_hdl(void) {
     }
 }
 
-static void sys_mgr_task(void *arg) {
-    static bool connection_state_initialized = false;
-    static bool previous_controller_connected = false;
+static void controller_connection_buzzer_hdl(void)
+{
+    static uint32_t last_connected_count = 0;
+    uint32_t connected_count = 0;
 
+    for (int i = 0; i < BT_MAX_DEV; i++)
+    {
+        struct bt_dev* device = NULL;
+        int32_t dev_id = bt_host_get_dev_from_out_idx(i, &device);
+
+        if (dev_id < 0 || dev_id >= BT_MAX_DEV || device == NULL)
+        {
+            continue;
+        }
+
+        struct bt_ids* ids = bt_adapter.data[dev_id].base.pids;
+
+        if (ids == NULL || ids->type == BT_NONE || ids->type >= BT_TYPE_MAX)
+        {
+            continue;
+        }
+
+        connected_count++;
+    }
+
+    if (connected_count < last_connected_count)
+    {
+        buzzer_play(BUZZER_SONG_DISCONNECTED);
+    }
+    else if (connected_count > last_connected_count)
+    {
+        buzzer_play(BUZZER_SONG_CONNECTED);
+    }
+
+    last_connected_count = connected_count;
+}
+
+static void sys_mgr_task(void *arg) {
     uint32_t cnt = 0;
     uint8_t *cmd;
     size_t cmd_len;
@@ -375,19 +416,7 @@ static void sys_mgr_task(void *arg) {
         struct bt_dev *device = NULL;
         bool controller_connected = sys_mgr_get_power() && bt_host_get_active_dev(&device) >= 0;
         bool just_disconnected = false;
-
-        if (!connection_state_initialized) {
-            previous_controller_connected = controller_connected;
-            connection_state_initialized = true;
-        } else if (controller_connected != previous_controller_connected) {
-            if (controller_connected) {
-                buzzer_play(BUZZER_SONG_CONNECTED);
-            } else {
-                buzzer_play(BUZZER_SONG_DISCONNECTED);
-                just_disconnected = true;
-            }
-            previous_controller_connected = controller_connected;
-        }
+        controller_connection_buzzer_hdl();
 
         if (!sys_mgr_get_power()) {
             status = WS2812_STATUS_OFF;

@@ -74,6 +74,12 @@ static const buzzer_note_t song_change[] = {
     {1319, 70}, {1760, 140}
 };
 
+static const buzzer_note_t song_battery_low[] = {
+    {784, 70}, {0, 10}, {523, 70}, {0, 150},
+    {784, 70}, {0, 10}, {523, 70}, {0, 150},
+    {784, 70}, {0, 10}, {523, 70}
+};
+
 static const buzzer_song_data_t songs[BUZZER_SONG_MAX] = {
     [BUZZER_SONG_BOOT] = {song_boot, sizeof(song_boot) / sizeof(song_boot[0])},
     [BUZZER_SONG_READY] = {song_ready, sizeof(song_ready) / sizeof(song_ready[0])},
@@ -82,7 +88,8 @@ static const buzzer_song_data_t songs[BUZZER_SONG_MAX] = {
     [BUZZER_SONG_DISCONNECTED] = {song_disconnected, sizeof(song_disconnected) / sizeof(song_disconnected[0])},
     [BUZZER_SONG_ERROR] = {song_error, sizeof(song_error) / sizeof(song_error[0])},
     [BUZZER_SONG_BUTTON] = {song_button, sizeof(song_button) / sizeof(song_button[0])},
-    [BUZZER_SONG_CHANGE] = {song_change, sizeof(song_change) / sizeof(song_change[0])}
+    [BUZZER_SONG_CHANGE] = {song_change, sizeof(song_change) / sizeof(song_change[0])},
+    [BUZZER_SONG_BATTERY_LOW] = {song_battery_low, sizeof(song_battery_low) / sizeof(song_battery_low[0])},
 };
 
 static void buzzer_silence(void)

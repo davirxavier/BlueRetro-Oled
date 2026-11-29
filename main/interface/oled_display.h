@@ -6,6 +6,7 @@
 #define BLUE_RETRO_DUAL_PIO_OLED_DISPLAY_H
 
 #define OLED_LANG 1
+#include "ssd1306.h"
 #ifndef OLED_LANG
 #define OLED_LANG BR_OLED_LANG
 #endif
@@ -66,6 +67,7 @@ typedef enum
 typedef struct
 {
     bool fast_update;
+    void (*draw_fn)(ssd1306_handle_t display);
 } oled_screen_conf_t;
 enum
 {

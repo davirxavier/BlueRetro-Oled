@@ -5,6 +5,7 @@
 #include "adapter/config.h"
 #include "adapter/adapter.h"
 #include "bluetooth/host.h"
+#include "oled_screens.h"
 
 static const uint8_t left_stick_src[] = {PAD_LX_LEFT, PAD_LX_RIGHT, PAD_LY_UP, PAD_LY_DOWN};
 static const uint8_t left_stick_src_size = sizeof(left_stick_src) / sizeof(left_stick_src[0]);
@@ -236,13 +237,7 @@ oled_screen_option_t oled_screen_options[] = {
     },
 
     // PLAYER
-    { // RECONNECT
-        .screen = OLED_SCREEN_PLAYER_SETTINGS,
-        .type = OLED_OPTION_NONE,
-        .name = oled_option_name_reconnect,
-        .on_confirm_event = OLED_OPTION_EVENT_RECONNECT,
-    },
-    { // DISCONNECT
+    { // FORGET
         .screen = OLED_SCREEN_PLAYER_SETTINGS,
         .type = OLED_OPTION_NONE,
         .name = oled_option_name_disconnect,
@@ -310,5 +305,20 @@ const size_t oled_screen_options_count = sizeof(oled_screen_options) / sizeof(ol
 
 const oled_screen_conf_t oled_screen_confs[] = {
     [OLED_SCREEN_HOME] = {},
-    [OLED_SCREEN_BUTTON_TEST] = {.fast_update = true}
+    [OLED_SCREEN_BUTTON_TEST] = {
+        .fast_update = true,
+        .draw_fn = oled_draw_button_test_screen,
+    },
+    [OLED_SCREEN_STICK_TEST] = {
+        .fast_update = true,
+        .draw_fn = oled_draw_joystick_test_screen,
+    },
+    [OLED_SCREEN_VIBRATION_TEST] = {
+        .fast_update = true,
+        .draw_fn = oled_draw_rumble_test_screen,
+    },
+    [OLED_SCREEN_BATTERY_TEST] = {
+        .fast_update = true,
+        .draw_fn = oled_draw_lbat_test_screen,
+    }
 };

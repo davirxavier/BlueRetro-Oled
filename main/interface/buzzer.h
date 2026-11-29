@@ -18,7 +18,9 @@ typedef enum {
     BUZZER_SONG_ERROR,
     BUZZER_SONG_BUTTON,
     BUZZER_SONG_CHANGE,
-    BUZZER_SONG_MAX
+    BUZZER_SONG_BATTERY_LOW,
+
+    BUZZER_SONG_MAX,
 } buzzer_song_t;
 
 esp_err_t buzzer_init(void);

@@ -42,6 +42,7 @@ const char *oled_screen_names[OLED_SCREEN_MAX] = {
     [OLED_SCREEN_RECONNECT] = "Reconnect",
     [OLED_SCREEN_DISCONNECT] = "Disconnect",
     [OLED_SCREEN_ASSIGN_PLAYER] = "Assign Player",
+    [OLED_SCREEN_BATTERY_TEST] = "LBat Snd"
 #elif OLED_LANG == 1
     [OLED_SCREEN_HOME] = "Home",
     [OLED_SCREEN_SETTINGS] = "Configs",
@@ -54,5 +55,6 @@ const char *oled_screen_names[OLED_SCREEN_MAX] = {
     [OLED_SCREEN_RECONNECT] = "Reconectar",
     [OLED_SCREEN_DISCONNECT] = "Desconectar",
     [OLED_SCREEN_ASSIGN_PLAYER] = "Alterar Jogador",
+    [OLED_SCREEN_BATTERY_TEST] = "BatBx Som"
 #endif
 };

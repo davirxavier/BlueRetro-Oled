@@ -12,7 +12,7 @@
 #include "bluetooth/host.h"
 #include "managed_components/chill-sam__ssd1306/private_include/ssd1306_private.h"
 #include "oled_icons.h"
-#include "oled_screens.h"
+#include "oled_util.h"
 
 #define OLED_CURR_OPTIONS_LEN 3
 #define OLED_NAV_STACK_SIZE 4
@@ -567,6 +567,7 @@ static void oled_draw_content()
     const int headerStartY = 2;
     int pStartY = headerStartY + display->font->height + (verticalPadding*3);
 
+    const oled_screen_conf_t *conf = &oled_screen_confs[current_screen];
     if (current_screen == OLED_SCREEN_HOME)
     {
         ssd1306_draw_text(display, horizontalPadding, headerStartY, "BLUE_RETR0", true);
@@ -581,10 +582,10 @@ static void oled_draw_content()
 
         oled_draw_players_home(pStartY+2);
     }
-    else if (current_screen == OLED_SCREEN_BUTTON_TEST)
+    else if (conf != NULL && conf->draw_fn != NULL)
     {
         oled_draw_header(horizontalPadding, headerStartY);
-        oled_draw_button_test_screen(display);
+        conf->draw_fn(display);
     }
     else if (current_screen >= OLED_SCREEN_SETTINGS)
     {

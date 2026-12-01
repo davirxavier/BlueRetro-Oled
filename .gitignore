@@ -70,3 +70,5 @@ trace/
 
 .idea
 .pio
+build
+.vscode

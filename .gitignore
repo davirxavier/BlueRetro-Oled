@@ -68,3 +68,5 @@ __pycache__/
 trace/
 **/.DS_Store
 
+.idea
+.pio

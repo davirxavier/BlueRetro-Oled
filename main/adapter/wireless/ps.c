@@ -151,9 +151,60 @@ static void ps5_to_generic(struct bt_data *bt_data, struct wireless_ctrl *ctrl_d
     struct ps5_map *map = (struct ps5_map *)bt_data->base.input;
     struct ctrl_meta *meta = bt_data->raw_src_mappings[PAD].meta;
 
-    TESTS_CMDS_LOG("\"wireless_input\": {\"report_id\": %ld, \"axes\": [%u, %u, %u, %u, %u, %u], \"btns\": %lu, \"hat\": %u},\n",
-        bt_data->base.report_id, map->axes[ps5_axes_idx[0]], map->axes[ps5_axes_idx[1]], map->axes[ps5_axes_idx[2]],
-        map->axes[ps5_axes_idx[3]], map->axes[ps5_axes_idx[4]], map->axes[ps5_axes_idx[5]], map->buttons, map->hat & 0xF);
+    uint8_t battery_info = 0;
+    uint8_t battery_level = 0;
+    uint8_t battery_status = 0;
+    uint8_t battery_percent = 0;
+    bool battery_charging = false;
+    bool battery_full = false;
+    bool battery_valid = false;
+
+    if (bt_data->base.input != NULL && bt_data->base.input_len > 53) {
+        battery_info = bt_data->base.input[53];
+        battery_level = battery_info & 0x0F;
+        battery_status = (battery_info >> 4) & 0x0F;
+
+        switch (battery_status) {
+        case 0x0: // Discharging
+        case 0x1: // Charging
+            if (battery_level <= 10) {
+                uint16_t percent = battery_level * 10 + 5;
+                battery_percent = percent > 100 ? 100 : percent;
+                battery_charging = battery_status == 0x1;
+                battery_valid = true;
+            }
+            break;
+
+        case 0x2: // Fully charged
+            battery_percent = 100;
+            battery_full = true;
+            battery_valid = true;
+            break;
+
+        case 0xA: // Voltage or temperature out of range
+        case 0xB: // Temperature error
+        case 0xF: // Charging error
+        default:
+            battery_valid = false;
+            break;
+        }
+    }
+
+    bt_data->base.battery_percent = battery_percent;
+    bt_data->base.battery_status = battery_status;
+    bt_data->base.battery_charging = battery_charging;
+    bt_data->base.battery_full = battery_full;
+    bt_data->base.battery_valid = battery_valid;
+
+    TESTS_CMDS_LOG("\"wireless_input\": {\"report_id\": %ld, \"axes\": [%u, %u, %u, %u, %u, %u], \"btns\": %lu, \"hat\": %u, \"battery_info\": %u, \"battery_level\": %u, \"battery_percent\": %u, \"battery_status\": %u, \"battery_charging\": %s, \"battery_full\": %s},\n",
+        bt_data->base.report_id,
+        map->axes[ps5_axes_idx[0]], map->axes[ps5_axes_idx[1]],
+        map->axes[ps5_axes_idx[2]], map->axes[ps5_axes_idx[3]],
+        map->axes[ps5_axes_idx[4]], map->axes[ps5_axes_idx[5]],
+        map->buttons, map->hat & 0xF,
+        battery_info, battery_level, battery_percent, battery_status,
+        battery_charging ? "true" : "false",
+        battery_full ? "true" : "false");
 
     memset((void *)ctrl_data, 0, sizeof(*ctrl_data));
 

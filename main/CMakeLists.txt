@@ -52,6 +52,12 @@ set(cov_srcs
     "system/manager.c"
     "tools/devcrypto.c"
     "tools/ps1_gameid.c"
+    "interface/oled_option_defs.c"
+    "interface/oled_display.c"
+    "interface/oled_text.c"
+    "interface/led_strip_control.c"
+    "interface/buzzer.c"
+    "interface/int_button.c"
 )
 
 set(srcs
@@ -62,7 +68,6 @@ set(srcs
     "system/fs.c"
     "system/gpio.c"
     "system/intr.c"
-    "system/led.c"
     "system/bare_metal_app_cpu.c"
     "system/core0_stall.c"
     "system/core0_stall_highint_hdl.S"
@@ -89,6 +94,7 @@ set(srcs
     "zephyr/atomic.S"
 )
 
+
 if(CONFIG_BLUERETRO_WS_CMDS)
     list(APPEND srcs
         "tests/ws_srv.c"
@@ -105,6 +111,7 @@ endif()
 idf_component_register(
     SRCS "${srcs}" "${cov_srcs}"
     PRIV_INCLUDE_DIRS "."
+    PRIV_REQUIRES chill-sam__ssd1306
     LDFRAGMENTS linker.lf
 )
 

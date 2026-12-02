@@ -746,3 +746,26 @@ void bt_host_bridge(struct bt_dev *device, uint8_t report_id, uint8_t *data, uin
 #endif
 #endif
 }
+
+bool bt_host_is_inquiry_active(void)
+{
+    return bt_hci_get_inquiry();
+}
+
+uint8_t bt_host_get_manual_out_idx(struct bt_dev *device)
+{
+    for (uint32_t i = 0; i < BT_MAX_DEV; i++) {
+        if (memcmp(config.bt_dev_cfg[i].bdaddr, "\0\0\0\0\0\0", 6) != 0 && memcmp(config.bt_dev_cfg[i].bdaddr, device->remote_bdaddr, 6) == 0) {
+            return config.bt_dev_cfg[i].out_idx;
+        }
+    }
+    return 0;
+}
+
+bool bt_host_is_dev_initialized(uint32_t dev_id)
+{
+    if (dev_id >= BT_MAX_DEV)
+        return false;
+
+    return atomic_test_bit(&bt_dev[dev_id].flags, BT_DEV_HID_INIT_DONE);
+}

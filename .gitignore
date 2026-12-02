@@ -72,3 +72,4 @@ trace/
 .pio
 build
 .vscode
+managed_components
